@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --color-night-950: #07080f;
+  --color-night-900: #0b0d1a;
+  --color-night-800: #121527;
+  --color-night-700: #1b1f38;
+  --color-night-600: #272c4d;
+  --color-mist: #c9cbe0;
+  --color-lilac: #a78bfa;
+  --color-lilac-soft: #ddd6fe;
+  --color-tide: #2dd4bf;
+  --color-dawn: #f5d0fe;
+  --color-ember: #fdba74;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-night-900 text-slate-100 font-sans antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, rgba(167, 139, 250, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(45, 212, 191, 0.10), transparent 60%);
+  background-attachment: fixed;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.pt-safe { padding-top: max(env(safe-area-inset-top), 0.75rem); }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+
+@utility card {
+  @apply rounded-3xl border border-white/8 bg-white/[0.04] backdrop-blur-xl;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-[15px] font-medium transition active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none;
+}
+@utility btn-primary {
+  @apply btn text-night-950;
+  background: linear-gradient(135deg, var(--color-dawn), var(--color-lilac) 45%, var(--color-tide));
+  box-shadow: 0 10px 40px -10px rgba(167, 139, 250, 0.6);
+}
+@utility btn-ghost { @apply btn bg-white/6 text-slate-100 hover:bg-white/10; }
+@utility input {
+  @apply w-full rounded-2xl border border-white/10 bg-night-800/70 px-4 py-3.5 text-[15px] text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-lilac/60 focus:ring-4 focus:ring-lilac/15;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition select-none;
+}
+@utility chip-off { @apply chip border-white/10 bg-white/4 text-slate-300 hover:bg-white/8; }
+@utility chip-on { @apply chip border-lilac/50 bg-lilac/15 text-lilac-soft; }
+@utility label { @apply text-xs font-medium uppercase tracking-[0.14em] text-slate-400; }
+
+@keyframes breathe {
+  0%, 100% { transform: scale(0.82); }
+  45%, 55% { transform: scale(1.06); }
+}
+@keyframes drift {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fade-up { animation: fade-up 0.5s ease backwards; }
+.orb-core { animation: breathe 10s ease-in-out infinite; }
+.orb-halo { animation: drift 40s linear infinite; }
+.paused .orb-core, .paused .orb-halo { animation-play-state: paused; }
+
+input[type="range"] { accent-color: var(--color-lilac); }
