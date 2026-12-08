@@ -9,38 +9,17 @@ from pydantic import ValidationError
 
 from ..config import get_settings
 from .ai import SYSTEM, build_user_text
-from .script_types import GeneratedScript
+from .script_types import GeneratedScript, fit_length
 
 log = logging.getLogger(__name__)
 
-WORDS_PER_SEC = 2.2
-
 # Small local models follow a compact, explicit brief better than a long one.
-LOCAL_EXTRA = """
+OPEN_MODEL_RULES = """
 
 Output rules:
 - Reply with one JSON object only, matching the given schema. No text outside the JSON.
 - technique is exactly one of: breath, body-scan, visualization, loving-kindness, sleep, open-awareness.
 - Write at least {min_segments} segments. pause_sec is a number of seconds."""
-
-
-def _fit_length(script: GeneratedScript, length_min: int) -> GeneratedScript:
-    """Small models are loose with timing: stretch or shrink the pauses so the session hits its length."""
-    target = length_min * 60
-    speech = sum(len(seg.text.split()) / WORDS_PER_SEC for seg in script.segments)
-    pauses = sum(max(seg.pause_sec, 0) for seg in script.segments)
-    room = max(target - speech, 0)
-    if not script.segments:
-        return script
-    if pauses <= 0:
-        each = room / len(script.segments)
-        for seg in script.segments:
-            seg.pause_sec = round(each, 1)
-    else:
-        scale = room / pauses
-        for seg in script.segments:
-            seg.pause_sec = round(min(max(seg.pause_sec, 0) * scale, 120), 1)
-    return script
 
 
 def write_script(
@@ -62,7 +41,7 @@ def write_script(
     body = {
         "model": s.ollama_model,
         "messages": [
-            {"role": "system", "content": SYSTEM + LOCAL_EXTRA.format(min_segments=max(8, length_min * 3))},
+            {"role": "system", "content": SYSTEM + OPEN_MODEL_RULES.format(min_segments=max(8, length_min * 3))},
             message,
         ],
         "format": GeneratedScript.model_json_schema(),
@@ -87,7 +66,7 @@ def write_script(
         script = GeneratedScript.model_validate(json.loads(raw))
     except (json.JSONDecodeError, ValidationError) as exc:
         raise RuntimeError(f"Ollama model {s.ollama_model} returned an unexpected format") from exc
-    script.segments = [seg for seg in script.segments if seg.text.strip()]
+    script = fit_length(script, length_min)
     if not script.segments:
         raise RuntimeError(f"Ollama model {s.ollama_model} returned an empty script")
-    return _fit_length(script, length_min)
+    return script

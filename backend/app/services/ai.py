@@ -78,6 +78,10 @@ def write_script(
     )
     content.append({"type": "text", "text": user_text})
 
+    extra: dict = {}
+    if "haiku" not in s.claude_model:
+        # Server-side refusal fallbacks exist for Opus / Sonnet / Fable, not Haiku.
+        extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     response = _client().beta.messages.parse(
         model=s.claude_model,
         max_tokens=16000,
@@ -85,8 +89,7 @@ def write_script(
         messages=[{"role": "user", "content": content}],
         output_config={"effort": s.claude_effort},
         output_format=GeneratedScript,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        **extra,
     )
     if response.stop_reason == "refusal":
         raise RuntimeError("The AI could not write a meditation from this input. Try describing it differently.")

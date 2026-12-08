@@ -5,7 +5,7 @@ from pathlib import Path
 from ..config import get_settings
 from ..db import SessionLocal
 from ..models import Meditation, MediaAsset, User
-from . import audio, ollama, tts
+from . import audio, ollama, openai_compat, tts
 from .ai import write_script as write_claude_script
 from .fallback_script import write_fallback_script
 from .script_types import GeneratedScript
@@ -39,7 +39,11 @@ def run_generation(meditation_id: int, length_min: int) -> None:
 
         _set(db, med, status="writing")
         provider = s.script_provider
-        writers = {"anthropic": (write_claude_script, "claude"), "ollama": (ollama.write_script, "ollama")}
+        writers = {
+            "anthropic": (write_claude_script, "claude"),
+            "ollama": (ollama.write_script, "ollama"),
+            "openai": (openai_compat.write_script, "openai"),
+        }
         script: GeneratedScript | None = None
         source = "template"
         if provider in writers:
@@ -51,10 +55,10 @@ def run_generation(meditation_id: int, length_min: int) -> None:
                 )
                 source = label
             except Exception:
-                if provider != "ollama":
+                if provider == "anthropic":
                     raise
-                # A local model that is down or misbehaves should not cost the user their session.
-                log.exception("Ollama script failed, using the template writer instead")
+                # An open model that is down or misbehaves should not cost the user their session.
+                log.exception("%s script failed, using the template writer instead", provider)
         if script is None:
             combined = "\n".join([med.prompt_text, transcript, *(t for _, t in files)])
             if images and not combined.strip():

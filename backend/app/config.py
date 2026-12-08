@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     jwt_expire_days: int = 30
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # Script writer: "auto", "template", "ollama" or "anthropic".
+    # Script writer: "auto", "template", "ollama", "openai" (any OpenAI-compatible host) or "anthropic".
     # auto = Claude when ANTHROPIC_API_KEY is set, otherwise the free template writer.
     llm_provider: str = "auto"
 
@@ -26,9 +26,15 @@ class Settings(BaseSettings):
     ollama_timeout_sec: float = 600
     ollama_num_ctx: int = 8192
 
+    # Any OpenAI-compatible host, pay per use (Groq, Together, OpenRouter, OpenAI ...).
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_timeout_sec: float = 120
+
     # AI providers. Leave keys empty to run with the free local fallbacks.
     anthropic_api_key: str = ""
-    claude_model: str = "claude-opus-5-5"
+    claude_model: str = "claude-haiku-5-5"  # cheapest; claude-opus-5-5 writes best
     claude_effort: str = "medium"
 
     # Narration: "openai", "elevenlabs" or "device" (browser speech, no key needed)
@@ -45,6 +51,8 @@ class Settings(BaseSettings):
             return "anthropic" if self.anthropic_api_key else "template"
         if p == "ollama":
             return "ollama"
+        if p in ("openai", "openai-compatible", "groq", "together"):
+            return "openai" if self.llm_api_key and self.llm_model else "template"
         if p == "template":
             return "template"
         return "anthropic" if self.anthropic_api_key else "template"
