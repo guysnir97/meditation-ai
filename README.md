@@ -4,7 +4,7 @@ Guided meditations written for you. Describe what you need by typing, speaking, 
 
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind 4, installable PWA (iPhone and Android "Add to Home Screen").
 - **Backend:** FastAPI + SQLAlchemy 2 (SQLite in dev, Postgres via `DATABASE_URL`), JWT auth.
-- **AI:** Claude writes the script (reads text, voice transcripts, photos, PDFs). Narration through OpenAI TTS or ElevenLabs, mixed with timed silences by ffmpeg.
+- **AI:** Claude, or a free local model through Ollama, writes the script (reads text, voice transcripts, photos, PDFs). Narration through OpenAI TTS or ElevenLabs, mixed with timed silences by ffmpeg.
 - **Runs with no keys:** a built-in template writer and the device's own speech voice, so the whole flow works for free in development.
 
 ## Run locally
@@ -39,11 +39,33 @@ With the API running: `./backend/scripts/smoke.sh` registers a user, uploads a f
 
 | Variable | What it turns on |
 | --- | --- |
+| `LLM_PROVIDER` | `auto` (default: Claude if a key is set, else templates), `template`, `ollama` or `anthropic` |
+| `OLLAMA_MODEL`, `OLLAMA_BASE_URL` | Local model for `LLM_PROVIDER=ollama` (default `llama3.1:8b` at `http://localhost:11434`) |
 | `ANTHROPIC_API_KEY` | Personal scripts from Claude (`CLAUDE_MODEL`, default `claude-opus-5-5`) |
 | `TTS_PROVIDER=openai` + `OPENAI_API_KEY` | Server narration with OpenAI TTS, plus server transcription of voice notes |
 | `TTS_PROVIDER=elevenlabs` + `ELEVENLABS_API_KEY` | Server narration with ElevenLabs |
 | `DATABASE_URL` | Postgres in production, e.g. `postgresql+psycopg://user:pass@host/db` |
 | `JWT_SECRET` | Set a long random value in production |
+
+## Local AI with Ollama (free, no API key)
+
+Personal scripts from an open model running on your own computer. No per-call cost.
+
+1. Run Ollama, either natively (recommended on Mac, it uses the Apple GPU) from https://ollama.com, or with Docker:
+   ```bash
+   docker compose up -d ollama ollama-pull   # starts Ollama on :11434 and downloads OLLAMA_MODEL
+   ```
+   Natively, run `ollama pull llama3.1:8b` once.
+2. In `backend/.env`:
+   ```
+   LLM_PROVIDER=ollama
+   OLLAMA_MODEL=llama3.1:8b
+   ```
+3. Restart the API. Profile > Engine shows "local AI model (Ollama)".
+
+Model suggestions: `llama3.1:8b` or `qwen2.5:7b` (about 5 GB, need about 8 GB of RAM), `qwen2.5:14b` for better writing on a 16 GB+ machine, `llama3.2:3b` for small laptops. For photos, use a vision model such as `qwen2.5vl:7b` or `gemma3` and set `OLLAMA_VISION=true`; otherwise photos are mentioned but not seen.
+
+If Ollama is down or returns something unusable, the meditation is still made with the template writer, and `source` shows `template`. On CPU only, a 10 minute script can take a few minutes; `OLLAMA_TIMEOUT_SEC` (default 600) caps the wait. `POLLS=300 ./backend/scripts/smoke.sh` gives the smoke test longer to wait.
 
 ## Layout
 
@@ -54,7 +76,8 @@ backend/app/
   routers/           auth, profile, uploads (+ transcribe), meditations, sessions (+ insights, config)
   services/
     pipeline.py      understand -> write -> narrate -> mix (background task)
-    ai.py            Claude script writer (structured output)
+    ai.py            Claude script writer (structured output) and the shared prompt
+    ollama.py        local-model script writer (Ollama, JSON schema output)
     fallback_script.py  free template writer
     tts.py           OpenAI / ElevenLabs narration and transcription
     audio.py         ffmpeg mixing of clips and silences

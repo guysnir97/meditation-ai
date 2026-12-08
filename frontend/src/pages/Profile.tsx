@@ -43,7 +43,7 @@ export default function Profile() {
         <Cpu className="mt-0.5 shrink-0 text-lilac" size={20} />
         <div className="leading-relaxed text-slate-300">
           <div className="mb-1 font-medium text-slate-100">Engine</div>
-          Scripts: {config?.ai_enabled ? "Claude AI" : "built-in templates (add an AI key on the server for personal scripts)"}<br />
+          Scripts: {config?.script_provider === "ollama" ? "local AI model (Ollama)" : config?.ai_enabled ? "Claude AI" : "built-in templates (add an AI key or a local model on the server for personal scripts)"}<br />
           Voice: {config?.tts_provider === "device" ? "your device's voice" : config?.tts_provider}
         </div>
       </div>

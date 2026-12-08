@@ -5,8 +5,8 @@ from pathlib import Path
 from ..config import get_settings
 from ..db import SessionLocal
 from ..models import Meditation, MediaAsset, User
-from . import audio, tts
-from .ai import write_script
+from . import audio, ollama, tts
+from .ai import write_script as write_claude_script
 from .fallback_script import write_fallback_script
 from .script_types import GeneratedScript
 
@@ -38,13 +38,24 @@ def run_generation(meditation_id: int, length_min: int) -> None:
         )
 
         _set(db, med, status="writing")
-        if s.ai_enabled:
-            script: GeneratedScript = write_script(
-                name=user.display_name, profile=profile, text=med.prompt_text, transcript=transcript.strip(),
-                images=images, files=files, length_min=length_min, technique=med.technique,
-            )
-            source = "claude"
-        else:
+        provider = s.script_provider
+        writers = {"anthropic": (write_claude_script, "claude"), "ollama": (ollama.write_script, "ollama")}
+        script: GeneratedScript | None = None
+        source = "template"
+        if provider in writers:
+            writer, label = writers[provider]
+            try:
+                script = writer(
+                    name=user.display_name, profile=profile, text=med.prompt_text, transcript=transcript.strip(),
+                    images=images, files=files, length_min=length_min, technique=med.technique,
+                )
+                source = label
+            except Exception:
+                if provider != "ollama":
+                    raise
+                # A local model that is down or misbehaves should not cost the user their session.
+                log.exception("Ollama script failed, using the template writer instead")
+        if script is None:
             combined = "\n".join([med.prompt_text, transcript, *(t for _, t in files)])
             if images and not combined.strip():
                 combined = "I shared a photo of a place that calms me."
@@ -52,7 +63,6 @@ def run_generation(meditation_id: int, length_min: int) -> None:
                 combined, med.technique, length_min, user.display_name,
                 profile.liked_techniques if profile else [], profile.disliked_techniques if profile else [],
             )
-            source = "template"
         segments = [seg.model_dump() for seg in script.segments if seg.text.strip()]
         est = int(sum(len(x["text"].split()) / 2.2 + x["pause_sec"] for x in segments))
         _set(db, med, title=script.title[:200], summary=script.summary, why_for_you=script.why_for_you,

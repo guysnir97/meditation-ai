@@ -16,7 +16,9 @@ router = APIRouter(prefix="/api", tags=["sessions"])
 @router.get("/config", response_model=ConfigOut)
 def config():
     s = get_settings()
-    return ConfigOut(ai_enabled=s.ai_enabled, tts_provider=tts.provider(), server_transcription=bool(s.openai_api_key))
+    return ConfigOut(
+        ai_enabled=s.ai_enabled, script_provider=s.script_provider, tts_provider=tts.provider(), server_transcription=bool(s.openai_api_key),
+    )
 
 
 @router.post("/sessions", status_code=201)

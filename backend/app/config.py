@@ -15,6 +15,17 @@ class Settings(BaseSettings):
     jwt_expire_days: int = 30
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Script writer: "auto", "template", "ollama" or "anthropic".
+    # auto = Claude when ANTHROPIC_API_KEY is set, otherwise the free template writer.
+    llm_provider: str = "auto"
+
+    # Ollama: a free local model, no API key. Install from https://ollama.com, then `ollama pull <model>`.
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1:8b"
+    ollama_vision: bool = False  # true only for vision models (e.g. qwen2.5vl, gemma3, llava): sends photos
+    ollama_timeout_sec: float = 600
+    ollama_num_ctx: int = 8192
+
     # AI providers. Leave keys empty to run with the free local fallbacks.
     anthropic_api_key: str = ""
     claude_model: str = "claude-opus-5-5"
@@ -28,8 +39,19 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str = ""
 
     @property
+    def script_provider(self) -> str:
+        p = self.llm_provider.strip().lower()
+        if p in ("anthropic", "claude"):
+            return "anthropic" if self.anthropic_api_key else "template"
+        if p == "ollama":
+            return "ollama"
+        if p == "template":
+            return "template"
+        return "anthropic" if self.anthropic_api_key else "template"
+
+    @property
     def ai_enabled(self) -> bool:
-        return bool(self.anthropic_api_key)
+        return self.script_provider != "template"
 
 
 @lru_cache

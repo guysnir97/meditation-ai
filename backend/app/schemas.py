@@ -111,5 +111,6 @@ class InsightsOut(BaseModel):
 
 class ConfigOut(BaseModel):
     ai_enabled: bool
+    script_provider: str  # template | ollama | anthropic
     tts_provider: str
     server_transcription: bool

@@ -49,4 +49,4 @@ export interface Insights {
   week: number[];
 }
 
-export interface AppConfig { ai_enabled: boolean; tts_provider: string; server_transcription: boolean }
+export interface AppConfig { ai_enabled: boolean; script_provider?: string; tts_provider: string; server_transcription: boolean }

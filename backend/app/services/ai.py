@@ -1,4 +1,4 @@
-"""Claude-backed understanding and script writing."""
+"""Claude-backed understanding and script writing (and the prompt shared with other providers)."""
 import base64
 import logging
 from pathlib import Path
@@ -42,6 +42,27 @@ def _profile_text(profile) -> str:
     )
 
 
+def build_user_text(
+    *, name: str, profile, text: str, transcript: str, n_images: int, files: list[tuple[str, str]],
+    length_min: int, technique: str,
+) -> str:
+    """The listener's material as one prompt, shared by every model provider."""
+    parts = [f"<profile>\nName: {name or 'not given'}\n{_profile_text(profile)}\n</profile>"]
+    if text:
+        parts.append(f"<typed_text>\n{text}\n</typed_text>")
+    if transcript:
+        parts.append(f"<voice_note_transcript>\n{transcript}\n</voice_note_transcript>")
+    for fname, ftext in files:
+        parts.append(f"<document name=\"{fname}\">\n{ftext}\n</document>")
+    if n_images:
+        parts.append(f"The listener also shared {n_images} photo(s), shown above. Use their imagery if it fits.")
+    parts.append(
+        f"Requested length: {length_min} minutes ({length_min * 60} seconds total).\n"
+        f"Requested technique: {technique if technique != 'auto' else 'choose what fits best'}."
+    )
+    return "\n\n".join(parts)
+
+
 def write_script(
     *, name: str, profile, text: str, transcript: str, images: list[tuple[Path, str]], files: list[tuple[str, str]],
     length_min: int, technique: str,
@@ -51,20 +72,11 @@ def write_script(
     for path, mime in images[:4]:
         data = base64.standard_b64encode(path.read_bytes()).decode()
         content.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
-    parts = [f"<profile>\nName: {name or 'not given'}\n{_profile_text(profile)}\n</profile>"]
-    if text:
-        parts.append(f"<typed_text>\n{text}\n</typed_text>")
-    if transcript:
-        parts.append(f"<voice_note_transcript>\n{transcript}\n</voice_note_transcript>")
-    for fname, ftext in files:
-        parts.append(f"<document name=\"{fname}\">\n{ftext}\n</document>")
-    if images:
-        parts.append(f"The listener also shared {len(images)} photo(s), shown above. Use their imagery if it fits.")
-    parts.append(
-        f"Requested length: {length_min} minutes ({length_min * 60} seconds total).\n"
-        f"Requested technique: {technique if technique != 'auto' else 'choose what fits best'}."
+    user_text = build_user_text(
+        name=name, profile=profile, text=text, transcript=transcript, n_images=len(images[:4]), files=files,
+        length_min=length_min, technique=technique,
     )
-    content.append({"type": "text", "text": "\n\n".join(parts)})
+    content.append({"type": "text", "text": user_text})
 
     response = _client().beta.messages.parse(
         model=s.claude_model,
