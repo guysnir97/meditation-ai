@@ -1,5 +1,6 @@
 """Background generation: understand, write, narrate, mix."""
 import logging
+from functools import partial
 from pathlib import Path
 
 from ..config import get_settings
@@ -38,15 +39,16 @@ def run_generation(meditation_id: int, length_min: int) -> None:
         )
 
         _set(db, med, status="writing")
-        provider = s.script_provider
         writers = {
             "anthropic": (write_claude_script, "claude"),
             "ollama": (ollama.write_script, "ollama"),
-            "openai": (openai_compat.write_script, "openai"),
+            "groq": (partial(openai_compat.write_script, provider="groq"), "groq"),
+            "gemini": (partial(openai_compat.write_script, provider="gemini"), "gemini"),
+            "openai": (partial(openai_compat.write_script, provider="openai"), "openai"),
         }
         script: GeneratedScript | None = None
         source = "template"
-        if provider in writers:
+        for provider in s.script_providers:
             writer, label = writers[provider]
             try:
                 script = writer(
@@ -54,11 +56,11 @@ def run_generation(meditation_id: int, length_min: int) -> None:
                     images=images, files=files, length_min=length_min, technique=med.technique,
                 )
                 source = label
+                break
             except Exception:
-                if provider == "anthropic":
-                    raise
-                # An open model that is down or misbehaves should not cost the user their session.
-                log.exception("%s script failed, using the template writer instead", provider)
+                # A provider that is down, rate limited or misbehaving should not cost the user their session:
+                # try the next one, and the template writer last.
+                log.exception("%s script failed, trying the next writer", provider)
         if script is None:
             combined = "\n".join([med.prompt_text, transcript, *(t for _, t in files)])
             if images and not combined.strip():

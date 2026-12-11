@@ -111,6 +111,7 @@ class InsightsOut(BaseModel):
 
 class ConfigOut(BaseModel):
     ai_enabled: bool
-    script_provider: str  # template | ollama | anthropic
+    script_provider: str  # template | ollama | groq | gemini | openai | anthropic
+    daily_limit: int  # free meditations per user per day, 0 = unlimited
     tts_provider: str
     server_transcription: bool

@@ -17,7 +17,8 @@ router = APIRouter(prefix="/api", tags=["sessions"])
 def config():
     s = get_settings()
     return ConfigOut(
-        ai_enabled=s.ai_enabled, script_provider=s.script_provider, tts_provider=tts.provider(), server_transcription=bool(s.openai_api_key),
+        ai_enabled=s.ai_enabled, script_provider=s.script_provider, daily_limit=s.daily_meditation_limit,
+        tts_provider=tts.provider(), server_transcription=bool(s.openai_api_key),
     )
 
 
