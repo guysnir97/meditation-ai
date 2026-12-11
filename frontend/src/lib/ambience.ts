@@ -20,6 +20,9 @@ export class Ambience {
     if (this.kind === "rain") this.rain();
     if (this.kind === "ocean") this.ocean();
     if (this.kind === "bowls") this.bowls();
+    if (this.kind === "ambient") this.pad();
+    if (this.kind === "melodic") this.melody();
+    if (this.kind === "nature") { this.rain(0.35); this.ocean(); }
   }
 
   private noise(): AudioBufferSourceNode {
@@ -38,16 +41,19 @@ export class Ambience {
     return src;
   }
 
-  private rain() {
+  private rain(level = 1) {
     const ctx = this.ctx!;
     const src = this.noise();
+    const out = ctx.createGain();
+    out.gain.value = level;
+    out.connect(this.master!);
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
     hp.frequency.value = 400;
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 6000;
-    src.connect(hp).connect(lp).connect(this.master!);
+    src.connect(hp).connect(lp).connect(out);
     src.start();
     this.nodes.push(src);
   }
@@ -91,6 +97,67 @@ export class Ambience {
       this.timers.push(window.setTimeout(strike, 9000 + Math.random() * 7000));
     };
     strike();
+  }
+
+  /** A slow, warm drone: a few detuned sines through a soft filter that opens and closes. */
+  private pad() {
+    const ctx = this.ctx!;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 900;
+    const sweep = ctx.createOscillator();
+    sweep.frequency.value = 0.03;
+    const sweepDepth = ctx.createGain();
+    sweepDepth.gain.value = 400;
+    sweep.connect(sweepDepth).connect(lp.frequency);
+    const bus = ctx.createGain();
+    bus.gain.value = 0.12;
+    lp.connect(bus).connect(this.master!);
+    [110, 164.8, 220, 277.2].forEach((f, i) => {
+      [-4, 4].forEach((cents) => {
+        const o = ctx.createOscillator();
+        o.type = i === 0 ? "sine" : "triangle";
+        o.frequency.value = f;
+        o.detune.value = cents;
+        o.connect(lp);
+        o.start();
+        this.nodes.push(o);
+      });
+    });
+    sweep.start();
+    this.nodes.push(sweep);
+  }
+
+  /** Slow, sparse notes from a pentatonic scale over a quiet drone. */
+  private melody() {
+    const ctx = this.ctx!;
+    const drone = ctx.createOscillator();
+    drone.frequency.value = 130.8;
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = 0.05;
+    drone.connect(droneGain).connect(this.master!);
+    drone.start();
+    this.nodes.push(drone);
+    const scale = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
+    const note = () => {
+      if (!this.ctx) return;
+      const f = scale[Math.floor(Math.random() * scale.length)];
+      const t = ctx.currentTime;
+      [1, 2].forEach((mult, i) => {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.value = f * mult;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.12 / (i + 1), t + 0.4);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 6);
+        o.connect(g).connect(this.master!);
+        o.start(t);
+        o.stop(t + 6.5);
+      });
+      this.timers.push(window.setTimeout(note, 2500 + Math.random() * 3500));
+    };
+    note();
   }
 
   setVolume(v: number) {

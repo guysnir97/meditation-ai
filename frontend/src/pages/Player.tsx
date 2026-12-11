@@ -2,9 +2,11 @@ import { ChevronDown, Download, Heart, Pause, Play, RotateCcw, Trash2, Volume1 }
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { MoodPicker } from "../components/MoodPicker";
+import { BreathGuide } from "../components/BreathGuide";
 import { Orb } from "../components/Orb";
 import { Ambience } from "../lib/ambience";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { fmtClock, fmtDuration, techniqueLabel } from "../lib/constants";
 import { AudioNarrator, DeviceNarrator, type Narrator } from "../lib/narrator";
 import type { Meditation } from "../types";
@@ -14,6 +16,8 @@ type Phase = "intro" | "playing" | "done";
 export default function Player() {
   const { id } = useParams();
   const nav = useNavigate();
+  const { profile } = useAuth();
+  const breathGuide = profile?.breathing_guide ?? true;
   const [m, setM] = useState<Meditation | null>(null);
   const [phase, setPhase] = useState<Phase>("intro");
   const [moodBefore, setMoodBefore] = useState<number>();
@@ -164,7 +168,8 @@ export default function Player() {
         </div>
         <div className="flex flex-1 flex-col items-center justify-center">
           <Orb size={240} paused={!playing} />
-          <p key={line} className="animate-fade-up mt-14 min-h-24 max-w-sm text-center font-display text-[21px] leading-relaxed text-slate-100/90">{current}</p>
+          <div className="mt-8 h-4">{breathGuide && <BreathGuide running={playing} />}</div>
+          <p key={line} className="animate-fade-up mt-6 min-h-24 max-w-sm text-center font-display text-[21px] leading-relaxed text-slate-100/90">{current}</p>
         </div>
         <div className="space-y-5 pb-4">
           <div>

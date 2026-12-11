@@ -32,6 +32,8 @@ class Profile(Base):
     preferred_length_min: Mapped[int] = mapped_column(Integer, default=10)
     story: Mapped[str] = mapped_column(Text, default="")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    breathing_guide: Mapped[bool] = mapped_column(Boolean, default=True)
+    use_name: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
     user: Mapped[User] = relationship(back_populates="profile")
@@ -47,7 +49,7 @@ class Meditation(Base):
     technique: Mapped[str] = mapped_column(String(40), default="auto")
     duration_sec: Mapped[int] = mapped_column(Integer, default=600)
     voice: Mapped[str] = mapped_column(String(32), default="calm-female")
-    background: Mapped[str] = mapped_column(String(32), default="rain")
+    background: Mapped[str] = mapped_column(String(32), default="ambient")
     status: Mapped[str] = mapped_column(String(20), default="queued")
     error: Mapped[str] = mapped_column(Text, default="")
     prompt_text: Mapped[str] = mapped_column(Text, default="")

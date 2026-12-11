@@ -30,6 +30,7 @@ def run_generation(meditation_id: int, length_min: int) -> None:
     try:
         user = db.get(User, med.user_id)
         profile = user.profile
+        name = user.display_name if (profile is None or profile.use_name) else ""
         assets = db.query(MediaAsset).filter(MediaAsset.meditation_id == med.id).all()
         _set(db, med, status="understanding")
         images = [(Path(a.path), a.mime_type) for a in assets if a.kind == "image"]
@@ -52,7 +53,7 @@ def run_generation(meditation_id: int, length_min: int) -> None:
             writer, label = writers[provider]
             try:
                 script = writer(
-                    name=user.display_name, profile=profile, text=med.prompt_text, transcript=transcript.strip(),
+                    name=name, profile=profile, text=med.prompt_text, transcript=transcript.strip(),
                     images=images, files=files, length_min=length_min, technique=med.technique,
                 )
                 source = label
@@ -66,7 +67,7 @@ def run_generation(meditation_id: int, length_min: int) -> None:
             if images and not combined.strip():
                 combined = "I shared a photo of a place that calms me."
             script = write_fallback_script(
-                combined, med.technique, length_min, user.display_name,
+                combined, med.technique, length_min, name,
                 profile.liked_techniques if profile else [], profile.disliked_techniques if profile else [],
             )
         segments = [seg.model_dump() for seg in script.segments if seg.text.strip()]

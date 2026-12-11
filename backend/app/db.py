@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import BASE_DIR, get_settings
@@ -23,3 +23,21 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+# Columns added after a table was first created. create_all() only makes missing tables, so add these
+# to existing databases by hand. (Table, column, SQL type and default.)
+ADDED_COLUMNS = [
+    ("profiles", "breathing_guide", "BOOLEAN", "TRUE"),
+    ("profiles", "use_name", "BOOLEAN", "TRUE"),
+]
+
+
+def upgrade_schema() -> None:
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, column, sqltype, default in ADDED_COLUMNS:
+            if not insp.has_table(table):
+                continue
+            if column not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sqltype} NOT NULL DEFAULT {default}"))
