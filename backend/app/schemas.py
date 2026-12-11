@@ -36,9 +36,11 @@ class ProfileIO(BaseModel):
     liked_techniques: list[str] = []
     disliked_techniques: list[str] = []
     preferred_voice: str = "calm-female"
-    preferred_length_min: int = Field(default=10, ge=3, le=30)
+    preferred_length_min: int = Field(default=10, ge=2, le=30)
     story: str = Field(default="", max_length=5000)
     onboarded: bool = False
+    breathing_guide: bool = True  # show the breathe in / breathe out guide in the player
+    use_name: bool = True  # let the narrator address the listener by name
 
 
 class AssetOut(BaseModel):
@@ -59,10 +61,10 @@ class MeditationCreate(BaseModel):
     text: str = Field(default="", max_length=8000)
     transcript: str = Field(default="", max_length=8000)
     asset_ids: list[int] = []
-    length_min: int = Field(default=10, ge=3, le=30)
+    length_min: int = Field(default=10, ge=2, le=30)
     technique: Technique = "auto"
-    voice: str = "calm-female"
-    background: str = "rain"
+    voice: str = Field(default="calm-female", max_length=32)
+    background: Literal["ambient", "melodic", "nature", "none", "rain", "ocean", "bowls"] = "ambient"
 
 
 class MeditationOut(BaseModel):
@@ -111,5 +113,7 @@ class InsightsOut(BaseModel):
 
 class ConfigOut(BaseModel):
     ai_enabled: bool
+    script_provider: str  # template | ollama | groq | gemini | openai | anthropic
+    daily_limit: int  # free meditations per user per day, 0 = unlimited
     tts_provider: str
     server_transcription: bool

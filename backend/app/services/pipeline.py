@@ -1,12 +1,13 @@
 """Background generation: understand, write, narrate, mix."""
 import logging
+from functools import partial
 from pathlib import Path
 
 from ..config import get_settings
 from ..db import SessionLocal
 from ..models import Meditation, MediaAsset, User
-from . import audio, tts
-from .ai import write_script
+from . import audio, ollama, openai_compat, tts
+from .ai import write_script as write_claude_script
 from .fallback_script import write_fallback_script
 from .script_types import GeneratedScript
 
@@ -29,6 +30,7 @@ def run_generation(meditation_id: int, length_min: int) -> None:
     try:
         user = db.get(User, med.user_id)
         profile = user.profile
+        name = user.display_name if (profile is None or profile.use_name) else ""
         assets = db.query(MediaAsset).filter(MediaAsset.meditation_id == med.id).all()
         _set(db, med, status="understanding")
         images = [(Path(a.path), a.mime_type) for a in assets if a.kind == "image"]
@@ -38,21 +40,36 @@ def run_generation(meditation_id: int, length_min: int) -> None:
         )
 
         _set(db, med, status="writing")
-        if s.ai_enabled:
-            script: GeneratedScript = write_script(
-                name=user.display_name, profile=profile, text=med.prompt_text, transcript=transcript.strip(),
-                images=images, files=files, length_min=length_min, technique=med.technique,
-            )
-            source = "claude"
-        else:
+        writers = {
+            "anthropic": (write_claude_script, "claude"),
+            "ollama": (ollama.write_script, "ollama"),
+            "groq": (partial(openai_compat.write_script, provider="groq"), "groq"),
+            "gemini": (partial(openai_compat.write_script, provider="gemini"), "gemini"),
+            "openai": (partial(openai_compat.write_script, provider="openai"), "openai"),
+        }
+        script: GeneratedScript | None = None
+        source = "template"
+        for provider in s.script_providers:
+            writer, label = writers[provider]
+            try:
+                script = writer(
+                    name=name, profile=profile, text=med.prompt_text, transcript=transcript.strip(),
+                    images=images, files=files, length_min=length_min, technique=med.technique,
+                )
+                source = label
+                break
+            except Exception:
+                # A provider that is down, rate limited or misbehaving should not cost the user their session:
+                # try the next one, and the template writer last.
+                log.exception("%s script failed, trying the next writer", provider)
+        if script is None:
             combined = "\n".join([med.prompt_text, transcript, *(t for _, t in files)])
             if images and not combined.strip():
                 combined = "I shared a photo of a place that calms me."
             script = write_fallback_script(
-                combined, med.technique, length_min, user.display_name,
+                combined, med.technique, length_min, name,
                 profile.liked_techniques if profile else [], profile.disliked_techniques if profile else [],
             )
-            source = "template"
         segments = [seg.model_dump() for seg in script.segments if seg.text.strip()]
         est = int(sum(len(x["text"].split()) / 2.2 + x["pause_sec"] for x in segments))
         _set(db, med, title=script.title[:200], summary=script.summary, why_for_you=script.why_for_you,

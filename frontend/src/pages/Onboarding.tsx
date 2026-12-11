@@ -74,7 +74,7 @@ export default function Onboarding({ editing = false }: { editing?: boolean }) {
             <div className="label mb-3">Narrator</div>
             <div className="grid grid-cols-2 gap-2">
               {VOICES.map((v) => (
-                <button key={v.id} className={p.preferred_voice === v.id ? "chip-on justify-center" : "chip-off justify-center"} onClick={() => set({ preferred_voice: v.id })}>{v.label}</button>
+                <button key={v.id} className={p.preferred_voice === v.id ? "chip-on justify-center" : "chip-off justify-center"} onClick={() => set({ preferred_voice: v.id })}>{v.label} · {v.hint}</button>
               ))}
             </div>
           </div>

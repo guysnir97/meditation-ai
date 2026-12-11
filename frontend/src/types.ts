@@ -11,6 +11,8 @@ export interface Profile {
   preferred_length_min: number;
   story: string;
   onboarded: boolean;
+  breathing_guide: boolean;
+  use_name: boolean;
 }
 
 export interface Segment { text: string; pause_sec: number }
@@ -49,4 +51,4 @@ export interface Insights {
   week: number[];
 }
 
-export interface AppConfig { ai_enabled: boolean; tts_provider: string; server_transcription: boolean }
+export interface AppConfig { ai_enabled: boolean; script_provider?: string; daily_limit?: number; tts_provider: string; server_transcription: boolean }

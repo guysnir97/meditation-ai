@@ -9,7 +9,7 @@ curl -sf -XPUT $B/api/profile -H "$H" -H 'content-type: application/json' -d '{"
 printf 'Journal: long day, tight shoulders, I keep replaying a meeting.' > /tmp/smoke.txt
 A=$(curl -sf -XPOST $B/api/uploads -H "$H" -F "file=@/tmp/smoke.txt;type=text/plain" | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])")
 ID=$(curl -sf -XPOST $B/api/meditations -H "$H" -H 'content-type: application/json' -d "{\"text\":\"Work stress makes me anxious\",\"asset_ids\":[$A],\"length_min\":5}" | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])")
-for i in $(seq 1 60); do
+for i in $(seq 1 ${POLLS:-60}); do   # POLLS=300 for slow local models
   S=$(curl -sf $B/api/meditations/$ID -H "$H" | python3 -c "import sys,json;print(json.load(sys.stdin)['status'])")
   [[ $S == ready || $S == failed ]] && break; sleep 2
 done
