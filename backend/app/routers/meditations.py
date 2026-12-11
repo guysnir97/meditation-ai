@@ -1,9 +1,11 @@
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import get_db
 from ..models import MediaAsset, Meditation, User
 from ..schemas import MeditationCreate, MeditationOut, MeditationPatch
@@ -19,6 +21,16 @@ def out(m: Meditation) -> MeditationOut:
     return o
 
 
+def used_today(user: User, db: Session) -> int:
+    """Meditations this user started today (UTC). Failed ones don't count."""
+    start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return (
+        db.query(Meditation)
+        .filter(Meditation.user_id == user.id, Meditation.created_at >= start, Meditation.status != "failed")
+        .count()
+    )
+
+
 def _own(mid: int, user: User, db: Session) -> Meditation:
     m = db.get(Meditation, mid)
     if m is None or m.user_id != user.id:
@@ -28,6 +40,12 @@ def _own(mid: int, user: User, db: Session) -> Meditation:
 
 @router.post("", response_model=MeditationOut, status_code=201)
 def create(body: MeditationCreate, bg: BackgroundTasks, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    limit = get_settings().daily_meditation_limit
+    if limit > 0 and used_today(user, db) >= limit:
+        raise HTTPException(
+            429, f"You've made your {limit} free meditations for today. Replay any of them from your library, "
+            "or come back tomorrow for new ones.",
+        )
     assets = db.query(MediaAsset).filter(MediaAsset.id.in_(body.asset_ids), MediaAsset.user_id == user.id).all() if body.asset_ids else []
     if not (body.text.strip() or body.transcript.strip() or assets):
         raise HTTPException(422, "Tell me a little about what you need: write, speak, or add a photo or file")
