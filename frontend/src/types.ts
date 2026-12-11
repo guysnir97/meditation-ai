@@ -11,6 +11,8 @@ export interface Profile {
   preferred_length_min: number;
   story: string;
   onboarded: boolean;
+  breathing_guide: boolean;
+  use_name: boolean;
 }
 
 export interface Segment { text: string; pause_sec: number }

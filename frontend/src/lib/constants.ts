@@ -10,19 +10,45 @@ export const TECHNIQUES: { id: Technique; label: string; hint: string }[] = [
   { id: "open-awareness", label: "Open awareness", hint: "Spacious, little instruction" },
 ];
 
+/** Narrator voices. The ids stay stable for the server voices; the names are what people see. */
 export const VOICES = [
-  { id: "calm-female", label: "Calm, female" },
-  { id: "calm-male", label: "Calm, male" },
-  { id: "warm-female", label: "Warm, female" },
-  { id: "warm-male", label: "Warm, male" },
+  { id: "calm-female", label: "Lena", hint: "Calm, female" },
+  { id: "calm-male", label: "Theo", hint: "Calm, male" },
+  { id: "warm-female", label: "Ivy", hint: "Warm, female" },
+  { id: "warm-male", label: "Ari", hint: "Warm, male" },
 ];
 
+/** Background sound, generated in the browser (see lib/ambience.ts). */
+export const SOUNDS = [
+  { id: "ambient", label: "Ambient" },
+  { id: "melodic", label: "Melodic" },
+  { id: "nature", label: "Nature" },
+  { id: "none", label: "Silent" },
+];
+
+/** Older sound ids, still playable for meditations made before SOUNDS existed. */
 export const BACKGROUNDS = [
+  ...SOUNDS,
   { id: "rain", label: "Soft rain" },
   { id: "ocean", label: "Ocean" },
   { id: "bowls", label: "Singing bowls" },
-  { id: "none", label: "Silence" },
 ];
+
+export const LENGTHS = [2, 5, 10, 20];
+
+/** Ideas for the shuffle button: a practice and a place, picked at random. */
+const IDEA_PRACTICES = [
+  "Slow breathing", "Body scan", "Loving-kindness", "Gratitude", "Letting go of the day", "Deep sleep",
+  "Morning energy", "Calm before a big moment", "Grounding", "Self-compassion", "Quiet focus", "Open awareness",
+];
+const IDEA_PLACES = [
+  "on a quiet beach at dawn", "under a pine forest canopy", "by a mountain lake", "in a warm cabin while it rains",
+  "in a desert at night under the stars", "on a sailboat drifting slowly", "in a Japanese stone garden",
+  "beside a waterfall", "in a meadow of tall grass", "on a cloud above the city", "in a lantern-lit courtyard",
+  "on a snowy hillside",
+];
+const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+export const randomIdea = () => `${pick(IDEA_PRACTICES)} ${pick(IDEA_PLACES)}`;
 
 export const GOALS = ["Stress", "Anxiety", "Sleep", "Focus", "Self-compassion", "Grief", "Energy", "Pain", "Confidence", "Gratitude"];
 

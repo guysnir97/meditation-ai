@@ -7,11 +7,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import BASE_DIR, get_settings
-from .db import Base, engine
+from .db import Base, engine, upgrade_schema
 from .routers import auth, meditations, profile, sessions, uploads
 
 logging.basicConfig(level=logging.INFO)
 Base.metadata.create_all(engine)
+upgrade_schema()
 
 app = FastAPI(title="MeditationAI API", version="0.1.0")
 app.add_middleware(

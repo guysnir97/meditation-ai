@@ -47,7 +47,7 @@ def build_user_text(
     length_min: int, technique: str,
 ) -> str:
     """The listener's material as one prompt, shared by every model provider."""
-    parts = [f"<profile>\nName: {name or 'not given'}\n{_profile_text(profile)}\n</profile>"]
+    parts = [f"<profile>\nName: {name or 'not given (do not address the listener by name)'}\n{_profile_text(profile)}\n</profile>"]
     if text:
         parts.append(f"<typed_text>\n{text}\n</typed_text>")
     if transcript:

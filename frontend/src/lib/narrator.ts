@@ -29,6 +29,39 @@ const lineAt = (starts: number[], time: number) => {
   return i;
 };
 
+const FEMALE = /female|samantha|karen|moira|serena|victoria|zira|aria|jenny|libby|sonia|tessa|fiona|ava|allison|susan/i;
+const MALE = /\bmale|daniel|alex|arthur|oliver|guy|ryan|david|tom|aaron|fred|mark|george/i;
+
+/** Calm voices are slower and a touch lower; warm voices a little brighter. */
+const voiceStyle = (pref: string) => (pref.startsWith("warm") ? { rate: 0.9, pitch: 1.02 } : { rate: 0.85, pitch: 0.95 });
+
+/**
+ * The device voice that best fits one of our narrator voices. Calm voices take the best matching voice, warm
+ * voices the next one, so the two sound different when the device has more than one.
+ */
+export function pickDeviceVoice(pref: string): SpeechSynthesisVoice | null {
+  if (typeof speechSynthesis === "undefined") return null;
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  const isMale = pref.includes("male") && !pref.includes("female");
+  const want = voices.filter((v) => (isMale ? MALE.test(v.name) && !FEMALE.test(v.name) : FEMALE.test(v.name)));
+  const ranked = [...want.filter((v) => /enhanced|premium|natural|neural/i.test(v.name)), ...want.filter((v) => !/enhanced|premium|natural|neural/i.test(v.name))];
+  const nth = pref.startsWith("warm") && ranked.length > 1 ? 1 : 0;
+  return ranked[nth] ?? voices[0] ?? null;
+}
+
+/** Say a short line in a narrator voice, so people can hear it before they choose. */
+export function previewVoice(pref: string, text: string) {
+  if (typeof speechSynthesis === "undefined") return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickDeviceVoice(pref);
+  if (v) u.voice = v;
+  const { rate, pitch } = voiceStyle(pref);
+  u.rate = rate;
+  u.pitch = pitch;
+  speechSynthesis.speak(u);
+}
+
 /** Narration from a mixed server MP3. */
 export class AudioNarrator implements Narrator {
   private el: HTMLAudioElement;
@@ -67,6 +100,7 @@ export class DeviceNarrator implements Narrator {
   private waitLeft = 0;
   private phase: "speaking" | "waiting" | "idle" = "idle";
   private voice: SpeechSynthesisVoice | null = null;
+  private style = { rate: 0.85, pitch: 0.95 };
   onTick?: (time: number, line: number) => void;
   onEnd?: () => void;
 
@@ -74,14 +108,8 @@ export class DeviceNarrator implements Narrator {
     const tl = timeline(segments);
     this.starts = tl.starts;
     this.total = tl.total;
-    const pick = () => {
-      const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
-      const female = /female|samantha|karen|moira|serena|victoria|zira|aria|jenny|libby|sonia|google uk english female/i;
-      const male = /male|daniel|alex|arthur|oliver|guy|ryan|david|google uk english male/i;
-      const want = voicePref.includes("male") && !voicePref.includes("female") ? male : female;
-      this.voice = voices.find((v) => want.test(v.name) && /enhanced|premium|natural|neural/i.test(v.name))
-        ?? voices.find((v) => want.test(v.name)) ?? voices[0] ?? null;
-    };
+    this.style = voiceStyle(voicePref);
+    const pick = () => { this.voice = pickDeviceVoice(voicePref); };
     pick();
     speechSynthesis.addEventListener?.("voiceschanged", pick);
   }
@@ -110,8 +138,8 @@ export class DeviceNarrator implements Narrator {
     const seg = this.segments[this.index];
     this.time = Math.max(this.time, this.starts[this.index]);
     const u = new SpeechSynthesisUtterance(seg.text);
-    u.rate = 0.85;
-    u.pitch = 0.95;
+    u.rate = this.style.rate;
+    u.pitch = this.style.pitch;
     if (this.voice) u.voice = this.voice;
     const idx = this.index;
     u.onend = () => {
